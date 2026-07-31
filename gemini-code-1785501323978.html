@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Texas Hold'em Live Tracker Pro</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #0f1115; color: #e1e3e6; padding: 12px; max-width: 500px; margin: 0 auto; padding-bottom: 80px; }
+    h2, h3 { text-align: center; color: #00e676; margin-bottom: 12px; font-weight: 700; letter-spacing: -0.5px; }
+    
+    .card-box { background: #181b20; border-radius: 12px; padding: 16px; margin-bottom: 15px; border: 1px solid #282c34; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 11px; color: #8b949e; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    
+    .input-with-unit { position: relative; display: flex; align-items: center; width: 100%; }
+    .input-with-unit input { padding-right: 40px; width: 100%; }
+    .unit-badge { position: absolute; right: 10px; font-size: 11px; font-weight: 800; color: #ffd600; pointer-events: none; }
+
+    input[type="number"], input[type="text"], select { width: 100%; padding: 10px 12px; background: #0d0f12; border: 1px solid #30363d; color: #fff; border-radius: 8px; font-weight: 600; font-size: 14px; outline: none; -webkit-appearance: none; }
+    input:focus, select:focus { border-color: #00e676; }
+
+    /* 4-Color Deck */
+    .c-s { color: #ffffff !important; }
+    .c-h { color: #ff5252 !important; }
+    .c-d { color: #448aff !important; }
+    .c-c { color: #69f0ae !important; }
+
+    .btn-selector-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .select-btn { padding: 10px 0; background: #21262d; border: 1px solid #363b42; color: #c9d1d9; border-radius: 8px; text-align: center; cursor: pointer; font-size: 14px; font-weight: 700; }
+    .select-btn.selected { background: #00e676; color: #000; border-color: #00e676; }
+
+    /* iOS 버그 해결용 수정 그리드 (auto-fill 및 min-height 적용) */
+    .pos-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+
+    .street-indicator { display: flex; justify-content: space-between; background: #0d0f12; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #21262d; }
+    .street-step { font-size: 11px; color: #484f58; font-weight: 700; }
+    .street-step.active { color: #ffd600; border-bottom: 2px solid #ffd600; }
+    .street-step.done { color: #00e676; }
+
+    .live-status-bar {
+      background: linear-gradient(135deg, #1c2128 0%, #111418 100%);
+      border: 1px solid #30363d; border-radius: 10px; padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; gap: 4px;
+    }
+    .status-item { text-align: center; }
+    .status-label { font-size: 9px; color: #8b949e; text-transform: uppercase; font-weight: 700; }
+    .status-val { font-size: 12px; color: #00e676; font-weight: 700; }
+
+    .unit-toggle-btn {
+      background: #ffd600; color: #000; font-weight: 800; padding: 8px 12px; border-radius: 6px;
+      font-size: 11px; cursor: pointer; border: none; text-transform: uppercase;
+    }
+
+    .poker-table {
+      position: relative; width: 100%; height: 280px;
+      background: radial-gradient(circle, #1a4a3a 0%, #0d261e 100%);
+      border: 8px solid #2d1b18; border-radius: 140px; margin: 10px 0;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.9); overflow: visible;
+    }
+    .table-center { 
+      position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%); 
+      text-align: center; width: 75%; display: flex; flex-direction: column; align-items: center; z-index: 2;
+    }
+    .community-cards { display: flex; gap: 4px; margin-top: 4px; justify-content: center; }
+
+    .pot-graphic {
+      background: rgba(0, 0, 0, 0.85); border: 1px solid #ffd600; border-radius: 20px;
+      padding: 3px 12px; display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: #ffd600; font-weight: 700; box-shadow: 0 0 10px rgba(255, 214, 0, 0.3); margin-bottom: 4px;
+    }
+    .pot-chip-icon { width: 12px; height: 12px; background: #ff1744; border: 2px dashed #fff; border-radius: 50%; display: inline-block; }
+    
+    .card-slot {
+      width: 34px; height: 46px; background: #161b22; color: #fff; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px;
+      cursor: pointer; border: 1px solid #30363d;
+    }
+    .card-slot.empty { background: rgba(255,255,255,0.03); color: #484f58; border: 1px dashed #30363d; }
+
+    .player-node {
+      position: absolute; width: 56px; height: 56px;
+      background: #1c2128; border: 2px solid #30363d; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 9px; color: #fff; transition: all 0.2s; z-index: 3; cursor: pointer;
+    }
+    .player-node.hero { border-color: #00e676; background: #0d261e; width: 60px; height: 60px; z-index: 5; }
+    .player-node.folded { opacity: 0.25; background: #0d0f12; }
+    
+    .hole-cards-back { position: absolute; top: -8px; display: flex; gap: 2px; }
+    .card-back { width: 10px; height: 14px; background: #b71c1c; border: 1px solid #fff; border-radius: 2px; }
+
+    .bet-chip-display {
+      position: absolute; background: #ffc107; color: #000; font-weight: 800; font-size: 8px;
+      padding: 1px 5px; border-radius: 8px; border: 1px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,0.8); white-space: nowrap; z-index: 4;
+    }
+
+    @keyframes turnGlow {
+      0% { box-shadow: 0 0 4px #ffd600, 0 0 10px #ffd600; border-color: #ffd600; transform: scale(1.05); }
+      50% { box-shadow: 0 0 20px #ffab00, 0 0 30px #ff6d00; border-color: #ffffff; transform: scale(1.18); }
+      100% { box-shadow: 0 0 4px #ffd600, 0 0 10px #ffd600; border-color: #ffd600; transform: scale(1.05); }
+    }
+    .player-node.active-turn {
+      animation: turnGlow 1.2s infinite ease-in-out !important;
+      z-index: 20 !important;
+      border-width: 3px !important;
+    }
+
+    .pos-tag { font-size: 8px; font-weight: 800; color: #ffd600; }
+    .chip-tag { font-size: 8px; font-weight: 700; }
+
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.88); z-index: 1000; justify-content: center; align-items: center; }
+    #cardModal { z-index: 1100 !important; }
+
+    .modal-content { background: #161b22; padding: 18px; border-radius: 12px; width: 92%; max-width: 420px; border: 1px solid #30363d; max-height: 90vh; overflow-y: auto; }
+    .grid-ranks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 10px; }
+    .grid-suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .pad-btn { padding: 10px 0; background: #21262d; border: 1px solid #363b42; color: #fff; border-radius: 6px; text-align: center; font-weight: bold; cursor: pointer; }
+    .pad-btn.selected { background: #00e676; color:#000; border-color: #00e676; }
+    .pad-btn.disabled { opacity: 0.15; cursor: not-allowed; pointer-events: none; }
+
+    .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .act-btn { padding: 12px; background: #21262d; border: 1px solid #363b42; color: #fff; font-weight: bold; border-radius: 8px; cursor: pointer; text-align: center; }
+    .act-btn.fold { background: #d32f2f; border-color: #e53935; }
+    .act-btn.call { background: #1976d2; border-color: #1e88e5; }
+    .act-btn.check { background: #37474f; border-color: #455a64; }
+    .act-btn.raise { background: #2e7d32; border-color: #388e3c; }
+    .act-btn.disabled { opacity: 0.25; cursor: not-allowed; pointer-events: none; background: #161b22; border-color: #21262d; color: #484f58; }
+
+    .nav-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+    .nav-btn { padding: 12px; background: #00e676; border: none; color: #000; font-size: 13px; font-weight: 800; border-radius: 8px; cursor: pointer; text-align: center; }
+    .nav-btn.secondary { background: #30363d; color: #fff; }
+    .nav-btn.info { background: #0288d1; color: #fff; }
+    .action-log { background: #0d0f12; padding: 10px; border-radius: 8px; font-family: monospace; font-size: 11px; height: 100px; overflow-y: auto; color: #81c784; margin-top: 10px; border: 1px solid #21262d; }
+
+    .winner-btn { padding: 12px 16px; background: #21262d; color: white; font-weight: bold; border-radius: 8px; margin-bottom: 8px; cursor: pointer; border: 1px solid #363b42; font-size: 13px; display:flex; justify-content:space-between; align-items:center; }
+    .winner-btn.auto-winner { background: #1b5e20 !important; border-color: #ffd600 !important; box-shadow: 0 0 10px rgba(255, 214, 0, 0.4); }
+    .winner-btn:hover { opacity: 0.9; }
+
+    .stack-input-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .stack-input-item { background: #0d0f12; padding: 6px; border-radius: 6px; border: 1px solid #21262d; text-align: center; }
+    .stack-input-item span { font-size: 10px; color: #ffd600; font-weight: bold; display: block; margin-bottom: 2px; }
+    .stack-input-item input { text-align: center; padding: 4px; font-size: 11px; }
+    
+    .villain-card-row { background: #0d0f12; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #21262d; display: flex; justify-content: space-between; align-items: center; }
+    .auto-eval-badge { background: #ffd600; color: #000; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+  <h2>♦ LIVE TRACKER PRO ♦</h2>
+
+  <!-- 1. 테이블 설정 페이지 -->
+  <div id="step-1" class="card-box">
+    <h3>GAME CONFIGURATION</h3>
+
+    <div class="form-group">
+      <label>HERO NICKNAME (히어로 닉네임)</label>
+      <input type="text" id="heroNameInput" value="히어로" placeholder="닉네임을 입력하세요">
+    </div>
+
+    <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; background:#111418; padding:8px 12px; border-radius:8px;">
+      <label style="margin-bottom:0;">DISPLAY UNIT MODE</label>
+      <button class="unit-toggle-btn" id="setupUnitToggleBtn" onclick="toggleSetupDisplayUnit()">BB MODE</button>
+    </div>
+    
+    <div class="form-group">
+      <label>TABLE SIZE (PLAYERS)</label>
+      <div class="btn-selector-grid" id="playerCountGrid"></div>
+    </div>
+
+    <div class="form-group">
+      <label>HERO INITIAL POSITION</label>
+      <div class="pos-grid" id="posPad"></div>
+    </div>
+
+    <div class="form-group" style="display:flex; gap:8px;">
+      <div style="flex:1;">
+        <label>SMALL BLIND</label>
+        <div class="input-with-unit">
+          <input type="number" id="sbValue" value="" step="50">
+          <span class="unit-badge label-unit"></span>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <label>BIG BLIND</label>
+        <div class="input-with-unit">
+          <input type="number" id="bbValue" value="" step="100" oninput="handleBbInputChange(this.value)">
+          <span class="unit-badge label-unit"></span>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <label>BB ANTE</label>
+        <div class="input-with-unit">
+          <input type="number" id="anteValue" value="" step="100">
+          <span class="unit-badge label-unit"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>PLAYER STARTING STACKS</label>
+      <div class="stack-input-grid" id="playerStacksSetupGrid"></div>
+    </div>
+
+    <div class="form-group" style="display:flex; gap:8px;">
+      <div style="flex:1;">
+        <label>DURATION (MIN)</label>
+        <input type="number" id="durationMinutes" value="">
+      </div>
+      <div style="flex:1;">
+        <label>REMAINING PLAYERS</label>
+        <input type="number" id="remainingPlayers" value="">
+      </div>
+      <div style="flex:1;">
+        <label>TOTAL ENTRIES</label>
+        <input type="number" id="totalEntries" value="">
+      </div>
+    </div>
+
+    <button class="nav-btn" style="width: 100%; margin-top: 8px;" onclick="goToStep2()">START SESSION</button>
+  </div>
+
+  <!-- 2. 라이브 트래커 페이지 -->
+  <div id="step-2" class="card-box" style="display: none;">
+    
+    <div class="live-status-bar">
+      <div class="status-item">
+        <div class="status-label">BLINDS</div>
+        <div class="status-val" id="liveBlindDisplay">- / -</div>
+      </div>
+      <div class="status-item">
+        <div class="status-label">ENTRIES</div>
+        <div class="status-val" id="liveEntriesDisplay" style="color:#ffd600;">- / -</div>
+      </div>
+      <div class="status-item">
+        <div class="status-label">HERO POS</div>
+        <select id="heroPosSelect" onchange="changeHeroPositionDynamic(this.value)" style="padding:2px 4px; font-size:11px; background:#21262d; color:#00e676; border:1px solid #00e676; border-radius:4px; font-weight:bold;">
+        </select>
+      </div>
+      <div class="status-item">
+        <div class="status-label">UNIT</div>
+        <button class="unit-toggle-btn" id="unitToggleBtn" onclick="toggleDisplayUnit()">BB MODE</button>
+      </div>
+    </div>
+
+    <div class="street-indicator">
+      <span class="street-step active" id="step-PREFLOP">PREFLOP</span>
+      <span class="street-step" id="step-FLOP">FLOP</span>
+      <span class="street-step" id="step-TURN">TURN</span>
+      <span class="street-step" id="step-RIVER">RIVER</span>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+      <span id="street-title" style="font-weight:800; color:#ffd600; font-size: 13px;">[ PREFLOP ]</span>
+      <span style="font-size:11px; color:#8b949e;">MIN RAISE: <b id="minRaiseDisplay" style="color:#ffd600;">-</b></span>
+    </div>
+
+    <div class="poker-table" id="pokerTable">
+      <div class="table-center">
+        <div class="pot-graphic">
+          <span class="pot-chip-icon"></span>
+          <span>POT: <span id="totalPot">0</span></span>
+        </div>
+        <div class="community-cards">
+          <div class="card-slot empty" onclick="openCardPicker('board', 0)" id="board-0">-</div>
+          <div class="card-slot empty" onclick="openCardPicker('board', 1)" id="board-1">-</div>
+          <div class="card-slot empty" onclick="openCardPicker('board', 2)" id="board-2">-</div>
+          <div class="card-slot empty" onclick="openCardPicker('board', 3)" id="board-3">-</div>
+          <div class="card-slot empty" onclick="openCardPicker('board', 4)" id="board-4">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group" style="background:#111418; padding:10px 12px; border-radius:8px; border:1px solid #21262d;">
+      <label style="color:#00e676; margin-bottom:4px;">
+        <span id="heroHoleCardsTitle">HERO</span> HOLE CARDS
+      </label>
+      <div style="display:flex; gap:10px; margin-top:4px;">
+        <div class="card-slot empty" style="width:52px; height:52px; font-size:15px;" onclick="openCardPicker('hero', 0)" id="hero-card-0">CARD 1</div>
+        <div class="card-slot empty" style="width:52px; height:52px; font-size:15px;" onclick="openCardPicker('hero', 1)" id="hero-card-1">CARD 2</div>
+      </div>
+    </div>
+
+    <div id="action-input-section" style="margin-top: 5px; border-top:1px solid #21262d; padding-top:8px;">
+      <label style="font-size:13px; color:#ffd600;">CURRENT TURN: <span id="current-actor-name" style="color:#fff;">-</span></label>
+      <div class="btn-grid">
+        <div class="act-btn fold" onclick="recordAction('Fold')">FOLD</div>
+        <div class="act-btn check" id="btn-check" onclick="recordAction('Check')">CHECK</div>
+        <div class="act-btn call" id="btn-call" onclick="recordAction('Call')">CALL</div>
+      </div>
+      <div style="display:flex; gap:6px; margin-top:8px; align-items:center;">
+        <div class="input-with-unit" style="flex:1;">
+          <input type="number" step="0.5" id="raiseAmount" value="">
+          <span class="unit-badge label-unit"></span>
+        </div>
+        <div class="act-btn raise" style="width:110px; padding:10px;" onclick="recordAction('Raise')">BET / RAISE</div>
+      </div>
+    </div>
+
+    <div class="action-log" id="actionLog">-- ACTION HISTORY STARTED --</div>
+
+    <div class="nav-btns">
+      <button class="nav-btn secondary" onclick="openLiveStackModal()">스택 수정</button>
+      <button class="nav-btn info" onclick="copyActionLogToClipboard()">📋 핸드 로그 복사</button>
+      <button class="nav-btn secondary" onclick="openConfigModal()">경기 세팅 변경</button>
+      <button class="nav-btn" onclick="sendToGoogleSheet()">시트 직접 저장</button>
+    </div>
+  </div>
+
+  <!-- 경기 세팅 수정 모달 -->
+  <div class="modal" id="configModal">
+    <div class="modal-content">
+      <h3>UPDATE GAME CONFIG</h3>
+      <div class="form-group">
+        <label>HERO NICKNAME (히어로 닉네임)</label>
+        <input type="text" id="modHeroName">
+      </div>
+      <div class="form-group">
+        <label>SMALL / BIG BLIND / BB ANTE</label>
+        <div style="display:flex; gap:5px;">
+          <input type="number" id="modSb" step="50">
+          <input type="number" id="modBb" step="100">
+          <input type="number" id="modAnte" step="100">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>DURATION (MIN) / LEFT / TOTAL</label>
+        <div style="display:flex; gap:5px;">
+          <input type="number" id="modDuration">
+          <input type="number" id="modRemaining">
+          <input type="number" id="modTotal">
+        </div>
+      </div>
+      <button class="nav-btn" style="width:100%; margin-top:10px;" onclick="saveConfigModifications()">적용하기</button>
+      <button class="nav-btn secondary" style="width:100%; margin-top:6px;" onclick="closeConfigModal()">취소</button>
+    </div>
+  </div>
+
+  <!-- 스택 수정 모달 -->
+  <div class="modal" id="liveStackModal">
+    <div class="modal-content">
+      <h3>EDIT PLAYERS STACK</h3>
+      <p style="font-size:11px; color:#8b949e; margin-bottom:12px; text-align:center;">각 플레이어의 현재 스택을 직접 조정하세요.</p>
+      <div class="stack-input-grid" id="liveStackEditGrid"></div>
+      <button class="nav-btn" style="width:100%; margin-top:14px;" onclick="saveLiveStacks()">스택 업데이트 적용</button>
+      <button class="nav-btn secondary" style="width:100%; margin-top:6px;" onclick="closeLiveStackModal()">닫기</button>
+    </div>
+  </div>
+
+  <!-- 카드 선택 모달 -->
+  <div class="modal" id="cardModal">
+    <div class="modal-content">
+      <h3 style="margin-bottom:12px;" id="modalTitle">SELECT CARD</h3>
+      <div class="grid-ranks" id="rankPad"></div>
+      <div class="grid-suits" id="suitPad">
+        <div class="pad-btn c-s" onclick="selectSuit('♠')">♠</div>
+        <div class="pad-btn c-h" onclick="selectSuit('♥')">♥</div>
+        <div class="pad-btn c-d" onclick="selectSuit('♦')">♦</div>
+        <div class="pad-btn c-c" onclick="selectSuit('♣')">♣</div>
+      </div>
+      <button class="nav-btn secondary" style="width:100%; margin-top:15px;" onclick="closeModal()">CANCEL</button>
+    </div>
+  </div>
+
+  <!-- 쇼다운 빌런 카드 입력 및 실시간 승자 판별 모달 -->
+  <div class="modal" id="showdownModal">
+    <div class="modal-content">
+      <h3>🏆 SHOWDOWN & WINNER</h3>
+      <p style="font-size:11px; color:#8b949e; margin-bottom:12px; text-align:center;">
+        빌런의 카드를 선택하면 텍사스 홀덤 규칙에 의해 승자가 실시간 계산되어 강조 표시됩니다.
+      </p>
+      
+      <div id="showdownVillainsSection">
+        <label style="color:#ffd600; margin-bottom:6px;">VILLAIN CARDS (쇼다운 남은 빌런들)</label>
+        <div id="showdownVillainsList"></div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <label style="color:#00e676; margin-bottom:6px;">SELECT WINNER (승자 선택 / 자동 계산 결과)</label>
+        <div id="winnerList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 핸드 완료 모달 -->
+  <div class="modal" id="handFinishModal">
+    <div class="modal-content">
+      <h3 style="color:#00e676;">HAND COMPLETED</h3>
+      <p style="font-size:12px; color:#c9d1d9; text-align:center; margin:10px 0;" id="finishSummaryText"></p>
+      
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+        <button class="nav-btn info" style="width:100%;" onclick="copyActionLogToClipboard()">📋 핸드 로그 텍스트 복사</button>
+        <button class="nav-btn" style="width:100%; margin-top:6px; background:#00e676; color:#000;" onclick="confirmNextHandTransition()">구글 시트 저장 & 다음 핸드로 진행 ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwPQCSwLzDMhzD76sAAzl3mtK2Jw6G_odHZLGGkwhBw-c7er2p94OZLtm5gc6iLJXst/exec";
+
+    const masterPositions = {
+      2: ['SB', 'BB'],
+      3: ['SB', 'BB', 'BTN'],
+      4: ['SB', 'BB', 'CO', 'BTN'],
+      5: ['SB', 'BB', 'UTG', 'CO', 'BTN'],
+      6: ['SB', 'BB', 'UTG', 'MP', 'CO', 'BTN'],
+      7: ['SB', 'BB', 'UTG', 'MP', 'MP2', 'CO', 'BTN'],
+      8: ['SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP2', 'CO', 'BTN'],
+      9: ['SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP2', 'HJ', 'CO', 'BTN']
+    };
+
+    let configState = {
+      heroName: '히어로',
+      playerCount: 9,
+      heroPos: 'BTN',
+      sbChips: 0,
+      bbChips: 0,
+      anteChips: 0,
+      duration: 0,
+      remainingPlayers: 0,
+      totalEntries: 0,
+      displayUnit: 'BB',
+      customStacks: {}
+    };
+
+    let persistentPlayerStats = [];
+
+    let gameState = {
+      players: [],
+      streetIndex: 0,
+      streets: ['PREFLOP', 'FLOP', 'TURN', 'RIVER'],
+      activeActorIndex: 0,
+      currentHighestBetBB: 1.0,
+      lastRaiseSizeBB: 1.0,
+      potBB: 2.5,
+      boardCards: ['', '', '', '', ''],
+      heroCards: ['', ''],
+      showdownVillainsCards: {},
+      streetPotHistory: { PREFLOP: 0, FLOP: 0, TURN: 0, RIVER: 0 },
+      streetActions: { PREFLOP: [], FLOP: [], TURN: [], RIVER: [] },
+      winner: '',
+      autoEvaluatedWinner: ''
+    };
+
+    /* Pure JS 텍사스 홀덤 족보 평가 엔진 */
+    const RANK_MAP = {'2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, 'T':10, 'J':11, 'Q':12, 'K':13, 'A':14};
+    const HAND_NAMES = {
+      8: "스트레이트 플러시",
+      7: "포카드",
+      6: "풀하우스",
+      5: "플러시",
+      4: "스트레이트",
+      3: "트리플",
+      2: "투페어",
+      1: "원페어",
+      0: "하이카드"
+    };
+
+    function parseCard(cardStr) {
+      if (!cardStr || cardStr.length < 2) return null;
+      return { rank: RANK_MAP[cardStr[0]], suit: cardStr[1] };
+    }
+
+    function evaluate7Cards(cardStrs) {
+      const cards = cardStrs.map(parseCard).filter(c => c !== null);
+      if (cards.length < 5) return { score: 0, handName: "" };
+
+      let bestScore = 0;
+      let bestCategory = 0;
+      const n = cards.length;
+      
+      for (let i = 0; i < n - 4; i++) {
+        for (let j = i + 1; j < n - 3; j++) {
+          for (let k = j + 1; k < n - 2; k++) {
+            for (let l = k + 1; l < n - 1; l++) {
+              for (let m = l + 1; m < n; m++) {
+                const combo5 = [cards[i], cards[j], cards[k], cards[l], cards[m]];
+                const { score, cat } = get5CardScore(combo5);
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestCategory = cat;
+                }
+              }
+            }
+          }
+        }
+      }
+      return { score: bestScore, handName: HAND_NAMES[bestCategory] || "" };
+    }
+
+    function get5CardScore(cards5) {
+      cards5.sort((a, b) => b.rank - a.rank);
+
+      const isFlush = cards5.every(c => c.suit === cards5[0].suit);
+      let isStraight = false;
+      let straightHigh = 0;
+
+      if (cards5[0].rank - cards5[4].rank === 4 &&
+          cards5[0].rank - cards5[1].rank === 1 &&
+          cards5[1].rank - cards5[2].rank === 1 &&
+          cards5[2].rank - cards5[3].rank === 1 &&
+          cards5[3].rank - cards5[4].rank === 1) {
+        isStraight = true;
+        straightHigh = cards5[0].rank;
+      } else if (cards5[0].rank === 14 && cards5[1].rank === 5 && cards5[2].rank === 4 && cards5[3].rank === 3 && cards5[4].rank === 2) {
+        isStraight = true;
+        straightHigh = 5;
+      }
+
+      const counts = {};
+      cards5.forEach(c => counts[c.rank] = (counts[c.rank] || 0) + 1);
+
+      const groups = Object.keys(counts).map(r => ({ rank: parseInt(r), count: counts[r] }));
+      groups.sort((a, b) => b.count - a.count || b.rank - a.rank);
+
+      if (isFlush && isStraight) return { score: 8 * 1e10 + straightHigh * 1e8, cat: 8 };
+      if (groups[0].count === 4) return { score: 7 * 1e10 + groups[0].rank * 1e8 + groups[1].rank * 1e6, cat: 7 };
+      if (groups[0].count === 3 && groups[1].count === 2) return { score: 6 * 1e10 + groups[0].rank * 1e8 + groups[1].rank * 1e6, cat: 6 };
+      if (isFlush) return { score: 5 * 1e10 + cards5[0].rank * 1e8 + cards5[1].rank * 1e6 + cards5[2].rank * 1e4 + cards5[3].rank * 1e2 + cards5[4].rank, cat: 5 };
+      if (isStraight) return { score: 4 * 1e10 + straightHigh * 1e8, cat: 4 };
+      if (groups[0].count === 3) return { score: 3 * 1e10 + groups[0].rank * 1e8 + groups[1].rank * 1e6 + groups[2].rank * 1e4, cat: 3 };
+      if (groups[0].count === 2 && groups[1].count === 2) return { score: 2 * 1e10 + groups[0].rank * 1e8 + groups[1].rank * 1e6 + groups[2].rank * 1e4, cat: 2 };
+      if (groups[0].count === 2) return { score: 1 * 1e10 + groups[0].rank * 1e8 + groups[1].rank * 1e6 + groups[2].rank * 1e4 + groups[3].rank * 1e2, cat: 1 };
+
+      return { score: cards5[0].rank * 1e8 + cards5[1].rank * 1e6 + cards5[2].rank * 1e4 + cards5[3].rank * 1e2 + cards5[4].rank, cat: 0 };
+    }
+
+    function evaluateShowdownHands() {
+      const activePlayers = gameState.players.filter(p => !p.isFolded);
+      const community = gameState.boardCards.filter(c => c !== '');
+      
+      let playerResults = {};
+      let maxScore = -1;
+      let winnerPos = null;
+
+      if (community.length < 5) return { playerResults, winnerPos: null };
+
+      activePlayers.forEach(p => {
+        let hole = [];
+        if (p.isHero) {
+          hole = gameState.heroCards.filter(c => c !== '');
+        } else {
+          hole = (gameState.showdownVillainsCards[p.pos] || []).filter(c => c !== '');
+        }
+
+        if (hole.length === 2) {
+          const total7 = [...hole, ...community];
+          const { score, handName } = evaluate7Cards(total7);
+          playerResults[p.pos] = { score, handName };
+          if (score > maxScore) {
+            maxScore = score;
+            winnerPos = p.pos;
+          }
+        }
+      });
+
+      return { playerResults, winnerPos };
+    }
+
+    function updateAllUnitBadges() {
+      document.querySelectorAll('.label-unit').forEach(el => {
+        el.innerText = configState.displayUnit === 'CHIP' ? '' : 'BB';
+      });
+      document.getElementById('setupUnitToggleBtn').innerText = `${configState.displayUnit} MODE`;
+      document.getElementById('unitToggleBtn').innerText = `${configState.displayUnit} MODE`;
+    }
+
+    function toggleSetupDisplayUnit() {
+      const oldUnit = configState.displayUnit;
+      configState.displayUnit = (oldUnit === 'CHIP') ? 'BB' : 'CHIP';
+      updateAllUnitBadges();
+      renderStackInputGrid();
+    }
+
+    function handleBbInputChange(val) {
+      const numVal = parseFloat(val);
+      if (!isNaN(numVal) && numVal > 0) {
+        configState.bbChips = numVal;
+        document.getElementById('sbValue').value = numVal * 0.5;
+        document.getElementById('anteValue').value = numVal * 1.0;
+      }
+      renderStackInputGrid();
+    }
+
+    function initPlayerCountGrid() {
+      const grid = document.getElementById('playerCountGrid');
+      grid.innerHTML = '';
+      for (let i = 2; i <= 9; i++) {
+        const btn = document.createElement('div');
+        btn.className = `select-btn ${i === configState.playerCount ? 'selected' : ''}`;
+        btn.innerText = `${i}`;
+        btn.onclick = () => {
+          document.querySelectorAll('#playerCountGrid .select-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          configState.playerCount = i;
+          renderPosButtons();
+          renderStackInputGrid();
+        };
+        grid.appendChild(btn);
+      }
+      renderPosButtons();
+      renderStackInputGrid();
+    }
+
+    function renderPosButtons() {
+      const posPad = document.getElementById('posPad');
+      posPad.innerHTML = '';
+      const availablePos = masterPositions[configState.playerCount] || masterPositions[9];
+      
+      availablePos.forEach((pos) => {
+        const btn = document.createElement('div');
+        btn.className = `select-btn ${pos === configState.heroPos ? 'selected' : ''}`;
+        btn.innerText = pos;
+        btn.onclick = () => {
+          document.querySelectorAll('#posPad .select-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          configState.heroPos = pos;
+        };
+        posPad.appendChild(btn);
+      });
+      if (!availablePos.includes(configState.heroPos)) {
+        configState.heroPos = availablePos[availablePos.length - 1];
+      }
+    }
+
+    function renderStackInputGrid() {
+      const grid = document.getElementById('playerStacksSetupGrid');
+      grid.innerHTML = '';
+      const availablePos = masterPositions[configState.playerCount] || masterPositions[9];
+
+      availablePos.forEach(pos => {
+        const item = document.createElement('div');
+        item.className = 'stack-input-item';
+        const currentVal = configState.customStacks[pos] !== undefined ? configState.customStacks[pos] : '';
+        item.innerHTML = `
+          <span>${pos}</span>
+          <div class="input-with-unit">
+            <input type="number" id="stack-input-${pos}" value="${currentVal}">
+            <span class="unit-badge label-unit">${configState.displayUnit === 'CHIP' ? '' : 'BB'}</span>
+          </div>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    initPlayerCountGrid();
+
+    function toggleDisplayUnit() {
+      configState.displayUnit = (configState.displayUnit === 'BB') ? 'CHIP' : 'BB';
+      updateAllUnitBadges();
+
+      const raiseInput = document.getElementById('raiseAmount');
+      const val = parseFloat(raiseInput.value) || 0;
+      if (val > 0) {
+        if (configState.displayUnit === 'CHIP') {
+          raiseInput.value = Math.round(val * configState.bbChips);
+          raiseInput.step = configState.bbChips / 2;
+        } else {
+          raiseInput.value = (val / configState.bbChips).toFixed(1);
+          raiseInput.step = 0.5;
+        }
+      }
+
+      renderTable();
+      updateTurnDisplay();
+    }
+
+    function goToStep2() {
+      const nameInput = document.getElementById('heroNameInput').value.trim();
+      configState.heroName = nameInput !== '' ? nameInput : '히어로';
+      document.getElementById('heroHoleCardsTitle').innerText = configState.heroName;
+
+      const sbIn = parseFloat(document.getElementById('sbValue').value);
+      const bbIn = parseFloat(document.getElementById('bbValue').value);
+      const anteIn = parseFloat(document.getElementById('anteValue').value);
+
+      configState.sbChips = !isNaN(sbIn) ? sbIn : 500;
+      configState.bbChips = !isNaN(bbIn) ? bbIn : 1000;
+      configState.anteChips = !isNaN(anteIn) ? anteIn : 1000;
+
+      configState.duration = parseInt(document.getElementById('durationMinutes').value) || 0;
+      configState.remainingPlayers = parseInt(document.getElementById('remainingPlayers').value) || configState.playerCount;
+      configState.totalEntries = parseInt(document.getElementById('totalEntries').value) || configState.playerCount;
+
+      const availablePos = masterPositions[configState.playerCount];
+      availablePos.forEach(pos => {
+        const inputEl = document.getElementById(`stack-input-${pos}`);
+        if(inputEl) {
+          const rawVal = parseFloat(inputEl.value);
+          let stackVal = !isNaN(rawVal) ? rawVal : (configState.displayUnit === 'CHIP' ? configState.bbChips * 400 : 400);
+          if (configState.displayUnit === 'BB') {
+            stackVal = stackVal * configState.bbChips;
+          }
+          configState.customStacks[pos] = stackVal;
+        }
+      });
+
+      persistentPlayerStats = Array.from({ length: configState.playerCount }, (_, i) => ({
+        persistentId: i,
+        accumulatedDeltaBB: 0
+      }));
+
+      updateLiveStatusHeader();
+      updateHeroPosDropdownOptions();
+      updateAllUnitBadges();
+
+      document.getElementById('step-1').style.display = 'none';
+      document.getElementById('step-2').style.display = 'block';
+
+      initNewHand(false);
+    }
+
+    function updateLiveStatusHeader() {
+      if (configState.displayUnit === 'CHIP') {
+        document.getElementById('liveBlindDisplay').innerText = `${configState.sbChips.toLocaleString()} / ${configState.bbChips.toLocaleString()}`;
+      } else {
+        document.getElementById('liveBlindDisplay').innerText = `${formatBB(configState.sbChips/configState.bbChips)}BB / 1BB`;
+      }
+      document.getElementById('liveEntriesDisplay').innerText = `${configState.remainingPlayers}/${configState.totalEntries}`;
+    }
+
+    function updateHeroPosDropdownOptions() {
+      const select = document.getElementById('heroPosSelect');
+      select.innerHTML = '';
+      const availablePos = masterPositions[configState.playerCount] || masterPositions[9];
+      availablePos.forEach(pos => {
+        const opt = document.createElement('option');
+        opt.value = pos;
+        opt.innerText = pos;
+        if(pos === configState.heroPos) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function changeHeroPositionDynamic(newPos) {
+      configState.heroPos = newPos;
+      gameState.players.forEach(p => {
+        p.isHero = (p.pos === configState.heroPos);
+        p.name = p.isHero ? configState.heroName : p.defaultVillainName;
+      });
+      renderTable();
+    }
+
+    function initNewHand(isNextHand = false) {
+      const posList = masterPositions[configState.playerCount];
+
+      if (isNextHand) {
+        const currentHeroIdx = posList.indexOf(configState.heroPos);
+        const nextHeroIdx = (currentHeroIdx - 1 + posList.length) % posList.length;
+        configState.heroPos = posList[nextHeroIdx];
+        const select = document.getElementById('heroPosSelect');
+        if(select) select.value = configState.heroPos;
+      }
+
+      let villainCounter = 1;
+
+      gameState.players = posList.map((pos, idx) => {
+        const isHero = (pos === configState.heroPos);
+        const defaultVillainName = `빌런 ${villainCounter++}`;
+        const displayName = isHero ? configState.heroName : defaultVillainName;
+        
+        let initialBetBB = 0;
+        if (pos === 'SB') initialBetBB = configState.sbChips / configState.bbChips;
+        if (pos === 'BB') initialBetBB = 1.0;
+
+        const startStackChips = configState.customStacks[pos] || (configState.bbChips * 400);
+        const startStackBB = startStackChips / configState.bbChips;
+        const existingStats = persistentPlayerStats[idx] || { accumulatedDeltaBB: 0 };
+
+        return {
+          id: idx,
+          name: displayName,
+          defaultVillainName: defaultVillainName,
+          pos: pos,
+          isFolded: false,
+          isHero: isHero,
+          startStackBB: startStackBB,
+          netDeltaBB: existingStats.accumulatedDeltaBB - initialBetBB,
+          currentBetBB: initialBetBB,
+          hasActed: false
+        };
+      });
+
+      const anteBB = configState.anteChips / configState.bbChips;
+      const sbBB = configState.sbChips / configState.bbChips;
+      
+      gameState.potBB = sbBB + 1.0 + (anteBB * configState.playerCount);
+      gameState.currentHighestBetBB = 1.0;
+      gameState.lastRaiseSizeBB = 1.0;
+      gameState.streetIndex = 0;
+      gameState.boardCards = ['', '', '', '', ''];
+      gameState.heroCards = ['', ''];
+      gameState.showdownVillainsCards = {};
+      gameState.streetPotHistory = { PREFLOP: 0, FLOP: 0, TURN: 0, RIVER: 0 };
+      gameState.streetActions = { PREFLOP: [], FLOP: [], TURN: [], RIVER: [] };
+      gameState.winner = '';
+      gameState.autoEvaluatedWinner = '';
+
+      for(let i=0; i<5; i++) {
+        const el = document.getElementById(`board-${i}`);
+        if(el) { el.innerText = '-'; el.className = 'card-slot empty'; }
+      }
+      for(let i=0; i<2; i++) {
+        const el = document.getElementById(`hero-card-${i}`);
+        if(el) { el.innerText = `CARD ${i+1}`; el.className = 'card-slot empty'; }
+      }
+
+      gameState.streets.forEach(s => {
+        const el = document.getElementById(`step-${s}`);
+        if(el) el.className = `street-step ${s === 'PREFLOP' ? 'active' : ''}`;
+      });
+      document.getElementById('street-title').innerText = '[ PREFLOP ]';
+      document.getElementById('actionLog').innerText = '-- NEW HAND STARTED --';
+
+      if (configState.playerCount === 2) {
+        gameState.activeActorIndex = gameState.players.findIndex(p => p.pos === 'SB');
+      } else {
+        let utgIdx = gameState.players.findIndex(p => p.pos === 'UTG');
+        if (utgIdx === -1) utgIdx = 2 % gameState.players.length;
+        gameState.activeActorIndex = utgIdx;
+      }
+
+      renderTable();
+      setTimeout(renderTable, 50);
+      updateTurnDisplay();
+    }
+
+    function formatBB(val) {
+      const num = parseFloat(val);
+      if (isNaN(num)) return '0';
+      return (num % 1 === 0) ? num.toFixed(0) : num.toFixed(1);
+    }
+
+    function formatValue(bbVal) {
+      if (configState.displayUnit === 'CHIP') {
+        const chips = Math.round(bbVal * configState.bbChips);
+        return `${chips.toLocaleString()}`;
+      }
+      return `${formatBB(bbVal)}BB`;
+    }
+
+    function formatBothLog(bbVal) {
+      const chips = Math.round(bbVal * configState.bbChips);
+      if (configState.displayUnit === 'CHIP') {
+        return `${chips.toLocaleString()} (${formatBB(bbVal)}BB)`;
+      }
+      return `${formatBB(bbVal)}BB (${chips.toLocaleString()})`;
+    }
+
+    function renderTable() {
+      const table = document.getElementById('pokerTable');
+      document.querySelectorAll('.player-node, .bet-chip-display').forEach(el => el.remove());
+
+      const total = gameState.players.length;
+      const tableWidth = table.clientWidth || 380;
+      const tableHeight = table.clientHeight || 280;
+      
+      const centerX = tableWidth / 2;
+      const centerY = tableHeight / 2;
+      const radiusX = tableWidth * 0.42; 
+      const radiusY = tableHeight * 0.38;
+
+      const heroIndex = gameState.players.findIndex(p => p.isHero);
+      const baseHeroIndex = heroIndex !== -1 ? heroIndex : 0;
+
+      gameState.players.forEach((p, i) => {
+        const relativeIndex = (i - baseHeroIndex + total) % total;
+        const angle = (relativeIndex * (2 * Math.PI / total)) + (Math.PI / 2);
+
+        const nodeWidth = p.isHero ? 60 : 56;
+        const x = centerX + radiusX * Math.cos(angle) - (nodeWidth / 2);
+        const y = centerY + radiusY * Math.sin(angle) - (nodeWidth / 2);
+
+        const node = document.createElement('div');
+        const isTurn = (i === gameState.activeActorIndex);
+        node.className = `player-node ${p.isHero ? 'hero' : ''} ${p.isFolded ? 'folded' : ''} ${isTurn ? 'active-turn' : ''}`;
+        node.style.left = `${x}px`;
+        node.style.top = `${y}px`;
+        node.id = `player-node-${i}`;
+        node.onclick = () => openLiveStackModal();
+
+        let holeCardsHtml = p.isFolded ? '' : `
+          <div class="hole-cards-back">
+            <div class="card-back"></div>
+            <div class="card-back"></div>
+          </div>`;
+
+        const deltaDisplay = formatValue(p.netDeltaBB);
+        const chipColorStyle = p.netDeltaBB >= 0 ? '#81c784' : '#ff5252';
+
+        node.innerHTML = `
+          ${holeCardsHtml}
+          <span class="pos-tag">${p.pos}</span>
+          <span style="font-size:9px; font-weight:800; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:50px;">${p.name}</span>
+          <span class="chip-tag" style="color:${chipColorStyle};">${deltaDisplay}</span>
+        `;
+        table.appendChild(node);
+
+        if (p.currentBetBB > 0 && !p.isFolded) {
+          const chipX = centerX + (radiusX - 34) * Math.cos(angle) - 18;
+          const chipY = centerY + (radiusY - 28) * Math.sin(angle) - 10;
+          
+          const chipEl = document.createElement('div');
+          chipEl.className = 'bet-chip-display';
+          chipEl.style.left = `${chipX}px`;
+          chipEl.style.top = `${chipY}px`;
+          chipEl.innerHTML = `🪙 ${formatValue(p.currentBetBB)}`;
+          table.appendChild(chipEl);
+        }
+      });
+
+      document.getElementById('totalPot').innerText = formatValue(gameState.potBB);
+      updateLiveStatusHeader();
+    }
+
+    function recordAction(type) {
+      if (gameState.heroCards[0] === '' || gameState.heroCards[1] === '') {
+        alert("HERO HOLE CARDS를 먼저 입력해 주세요.");
+        return;
+      }
+
+      if (!validateStreetCards()) return;
+
+      const actor = gameState.players[gameState.activeActorIndex];
+      if (!actor || actor.isFolded) return;
+
+      let logText = '';
+      const streetStr = gameState.streets[gameState.streetIndex];
+
+      if (type === 'Fold') {
+        actor.isFolded = true;
+        logText = `${actor.pos}: Fold`;
+      } else if (type === 'Check') {
+        if (actor.currentBetBB < gameState.currentHighestBetBB) {
+          alert("콜해야 할 베팅이 있어 Check가 불가능합니다.");
+          return;
+        }
+        logText = `${actor.pos}: Check`;
+      } else if (type === 'Call') {
+        const callAmountBB = gameState.currentHighestBetBB - actor.currentBetBB;
+        actor.netDeltaBB -= callAmountBB;
+        actor.currentBetBB = gameState.currentHighestBetBB;
+        gameState.potBB += callAmountBB;
+        logText = `${actor.pos}: Call (${formatBothLog(actor.currentBetBB)})`;
+      } else if (type === 'Raise') {
+        const inputVal = parseFloat(document.getElementById('raiseAmount').value);
+        let raiseValBB = inputVal;
+        if (configState.displayUnit === 'CHIP') {
+          raiseValBB = inputVal / configState.bbChips;
+        }
+
+        const minRaiseAllowedBB = gameState.currentHighestBetBB + gameState.lastRaiseSizeBB;
+        
+        if (isNaN(raiseValBB) || raiseValBB < minRaiseAllowedBB) {
+          alert(`[MIN RAISE] 최소 레이즈 금액은 ${formatValue(minRaiseAllowedBB)} 이상이어야 합니다.`);
+          return;
+        }
+
+        const addedValueBB = raiseValBB - actor.currentBetBB;
+        gameState.lastRaiseSizeBB = raiseValBB - gameState.currentHighestBetBB;
+        actor.netDeltaBB -= addedValueBB;
+        actor.currentBetBB = raiseValBB;
+        gameState.currentHighestBetBB = raiseValBB;
+        gameState.potBB += addedValueBB;
+        logText = `${actor.pos}: Raise to ${formatBothLog(raiseValBB)}`;
+      }
+
+      actor.hasActed = true;
+      gameState.streetActions[streetStr].push(logText);
+
+      document.getElementById('actionLog').innerHTML += `<br>[${streetStr}] ${logText}`;
+      document.getElementById('actionLog').scrollTop = document.getElementById('actionLog').scrollHeight;
+
+      const activePlayers = gameState.players.filter(p => !p.isFolded);
+      if (activePlayers.length === 1) {
+        const winner = activePlayers[0];
+        winner.netDeltaBB += gameState.potBB;
+        gameState.winner = `${winner.pos}`;
+        triggerHandFinishModal(`${winner.pos} (${winner.name}) 님이 상대 전체 폴드로 ${formatBothLog(gameState.potBB)} 팟을 획득했습니다.`);
+        return;
+      }
+
+      if (checkStreetComplete()) {
+        advanceToNextStreet();
+      } else {
+        moveToNextActor();
+      }
+
+      renderTable();
+    }
+
+    function validateStreetCards() {
+      const idx = gameState.streetIndex;
+      if (idx === 1 && (gameState.boardCards[0] === '' || gameState.boardCards[1] === '' || gameState.boardCards[2] === '')) {
+        alert("FLOP 카드 3장을 기입해 주세요.");
+        openCardPicker('board', 0);
+        return false;
+      }
+      if (idx === 2 && gameState.boardCards[3] === '') {
+        alert("TURN 카드를 기입해 주세요.");
+        openCardPicker('board', 3);
+        return false;
+      }
+      if (idx === 3 && gameState.boardCards[4] === '') {
+        alert("RIVER 카드를 기입해 주세요.");
+        openCardPicker('board', 4);
+        return false;
+      }
+      return true;
+    }
+
+    function moveToNextActor() {
+      let count = 0;
+      do {
+        gameState.activeActorIndex = (gameState.activeActorIndex + 1) % gameState.players.length;
+        count++;
+      } while (gameState.players[gameState.activeActorIndex].isFolded && count < gameState.players.length);
+
+      updateTurnDisplay();
+    }
+
+    function checkStreetComplete() {
+      const activePlayers = gameState.players.filter(p => !p.isFolded);
+      if (activePlayers.length <= 1) return true;
+
+      const allActed = activePlayers.every(p => p.hasActed);
+      const allEqualBet = activePlayers.every(p => p.currentBetBB === gameState.currentHighestBetBB);
+
+      return allActed && allEqualBet;
+    }
+
+    function advanceToNextStreet() {
+      const currentStreetName = gameState.streets[gameState.streetIndex];
+      gameState.streetPotHistory[currentStreetName] = gameState.potBB;
+
+      if (gameState.streetIndex >= 3) {
+        openShowdownModal();
+        return;
+      }
+
+      const currentStepEl = document.getElementById(`step-${currentStreetName}`);
+      if(currentStepEl) {
+        currentStepEl.classList.remove('active');
+        currentStepEl.classList.add('done');
+      }
+
+      gameState.streetIndex++;
+      const nextStreetName = gameState.streets[gameState.streetIndex];
+      document.getElementById('street-title').innerText = `[ ${nextStreetName} ]`;
+      
+      const nextStepEl = document.getElementById(`step-${nextStreetName}`);
+      if(nextStepEl) nextStepEl.classList.add('active');
+
+      gameState.players.forEach(p => {
+        p.currentBetBB = 0;
+        p.hasActed = false;
+      });
+      gameState.currentHighestBetBB = 0;
+      gameState.lastRaiseSizeBB = 1.0;
+
+      let firstActor = gameState.players.findIndex(p => p.pos === 'SB');
+      if (firstActor === -1) firstActor = 0;
+
+      while (gameState.players[firstActor].isFolded) {
+        firstActor = (firstActor + 1) % gameState.players.length;
+      }
+      gameState.activeActorIndex = firstActor;
+
+      updateTurnDisplay();
+
+      if (gameState.streetIndex === 1) openCardPicker('board', 0);
+      else if (gameState.streetIndex === 2) openCardPicker('board', 3);
+      else if (gameState.streetIndex === 3) openCardPicker('board', 4);
+    }
+
+    function updateTurnDisplay() {
+      renderTable();
+
+      const actor = gameState.players[gameState.activeActorIndex];
+      if (actor) {
+        document.getElementById('current-actor-name').innerText = `${actor.pos} (${actor.name})`;
+        
+        const checkBtn = document.getElementById('btn-check');
+        const callBtn = document.getElementById('btn-call');
+
+        if (actor.currentBetBB === gameState.currentHighestBetBB) {
+          checkBtn.classList.remove('disabled');
+          callBtn.classList.add('disabled');
+        } else {
+          checkBtn.classList.add('disabled');
+          callBtn.classList.remove('disabled');
+        }
+
+        const minValBB = gameState.currentHighestBetBB + gameState.lastRaiseSizeBB;
+        document.getElementById('minRaiseDisplay').innerText = formatValue(minValBB);
+        
+        const raiseInput = document.getElementById('raiseAmount');
+        const minValInput = (configState.displayUnit === 'CHIP') ? (minValBB * configState.bbChips) : formatBB(minValBB);
+        raiseInput.value = minValInput;
+      }
+    }
+
+    function openShowdownModal() {
+      refreshShowdownVillainCards();
+      document.getElementById('showdownModal').style.display = 'flex';
+    }
+
+    function renderWinnerList() {
+      const winnerList = document.getElementById('winnerList');
+      winnerList.innerHTML = '';
+      const activePlayers = gameState.players.filter(p => !p.isFolded);
+      
+      const { playerResults, winnerPos } = evaluateShowdownHands();
+      gameState.autoEvaluatedWinner = winnerPos;
+
+      activePlayers.forEach(p => {
+        const btn = document.createElement('div');
+        const isAuto = (p.pos === winnerPos);
+        const evalInfo = playerResults[p.pos];
+        const handText = (evalInfo && evalInfo.handName) ? ` [${evalInfo.handName}]` : '';
+
+        btn.className = `winner-btn ${isAuto ? 'auto-winner' : ''}`;
+        btn.innerHTML = `
+          <span>🏆 ${p.pos} (${p.name})${handText} 승리</span>
+          ${isAuto ? '<span class="auto-eval-badge">텍사스 홀덤 규칙 승자</span>' : ''}
+        `;
+        btn.onclick = function() {
+          selectShowdownWinner(p.pos);
+        };
+        winnerList.appendChild(btn);
+      });
+    }
+
+    function refreshShowdownVillainCards() {
+      const activeVillains = gameState.players.filter(p => !p.isFolded && !p.isHero);
+      const villainsListEl = document.getElementById('showdownVillainsList');
+      villainsListEl.innerHTML = '';
+
+      if (activeVillains.length > 0) {
+        document.getElementById('showdownVillainsSection').style.display = 'block';
+        activeVillains.forEach(v => {
+          if (!gameState.showdownVillainsCards[v.pos]) {
+            gameState.showdownVillainsCards[v.pos] = ['', ''];
+          }
+
+          const row = document.createElement('div');
+          row.className = 'villain-card-row';
+
+          const c1 = gameState.showdownVillainsCards[v.pos][0] || 'CARD 1';
+          const c2 = gameState.showdownVillainsCards[v.pos][1] || 'CARD 2';
+
+          const getSuitClass = (cardStr) => {
+            if (cardStr.includes('♠')) return 'c-s';
+            if (cardStr.includes('♥')) return 'c-h';
+            if (cardStr.includes('♦')) return 'c-d';
+            if (cardStr.includes('♣')) return 'c-c';
+            return '';
+          };
+
+          row.innerHTML = `
+            <span style="font-weight:bold; font-size:13px; color:#ffd600;">${v.pos}</span>
+            <div style="display:flex; gap:6px;">
+              <div class="card-slot ${c1 === 'CARD 1' ? 'empty' : ''}" style="width:44px; height:46px; font-size:12px;" onclick="openCardPicker('villain_multi', 0, '${v.pos}')">
+                <span class="${getSuitClass(c1)}">${c1}</span>
+              </div>
+              <div class="card-slot ${c2 === 'CARD 2' ? 'empty' : ''}" style="width:44px; height:46px; font-size:12px;" onclick="openCardPicker('villain_multi', 1, '${v.pos}')">
+                <span class="${getSuitClass(c2)}">${c2}</span>
+              </div>
+            </div>
+          `;
+          villainsListEl.appendChild(row);
+        });
+      } else {
+        document.getElementById('showdownVillainsSection').style.display = 'none';
+      }
+
+      renderWinnerList();
+    }
+
+    function selectShowdownWinner(winnerPos) {
+      const winnerPlayer = gameState.players.find(p => p.pos === winnerPos);
+      if (!winnerPlayer) return;
+
+      winnerPlayer.netDeltaBB += gameState.potBB;
+      gameState.winner = winnerPlayer.pos;
+      document.getElementById('showdownModal').style.display = 'none';
+
+      const evalInfo = (evaluateShowdownHands().playerResults)[winnerPos];
+      const handText = (evalInfo && evalInfo.handName) ? ` (${evalInfo.handName})` : '';
+
+      triggerHandFinishModal(`쇼다운 결과: ${winnerPlayer.pos} (${winnerPlayer.name})${handText} 님이 ${formatBothLog(gameState.potBB)} 팟 승리!`);
+    }
+
+    function triggerHandFinishModal(summaryText) {
+      document.getElementById('finishSummaryText').innerText = summaryText;
+      document.getElementById('handFinishModal').style.display = 'flex';
+    }
+
+    function confirmNextHandTransition() {
+      sendToGoogleSheet(false);
+      document.getElementById('handFinishModal').style.display = 'none';
+      
+      gameState.players.forEach((p, idx) => {
+        if (persistentPlayerStats[idx]) {
+          persistentPlayerStats[idx].accumulatedDeltaBB = p.netDeltaBB;
+        }
+      });
+
+      initNewHand(true);
+    }
+
+    function generateFormattedHandLog() {
+      const flopCards = gameState.boardCards.slice(0, 3).filter(c => c !== '').join(' ');
+      const turnCard = gameState.boardCards[3] || '';
+      const riverCard = gameState.boardCards[4] || '';
+
+      let vCardsSummary = [];
+      const activeVillains = gameState.players.filter(p => !p.isFolded && !p.isHero);
+      activeVillains.forEach(v => {
+        const cardsArr = gameState.showdownVillainsCards[v.pos] || [];
+        const cardsStr = cardsArr.filter(c => c !== '').join(' ');
+        vCardsSummary.push(`${v.pos}: ${cardsStr || '기록 안됨'}`);
+      });
+
+      let lines = [];
+      lines.push(`- 히어로 닉네임 : ${configState.heroName}`);
+      lines.push(`- 엔트리 : ${configState.remainingPlayers}/${configState.totalEntries}`);
+      lines.push(`- 듀레이션 : ${configState.duration}분`);
+      lines.push(`- 현재 블라인드 : ${configState.sbChips}/${configState.bbChips}/${configState.anteChips}`);
+      lines.push(`- 히어로 카드 : ${gameState.heroCards.join(' ')}`);
+      
+      lines.push(`- 프리플랍 액션 :`);
+      if (gameState.streetActions.PREFLOP.length > 0) {
+        gameState.streetActions.PREFLOP.forEach(a => lines.push(`  * ${a}`));
+      } else { lines.push(`  * (액션 없음)`); }
+
+      if (flopCards) {
+        lines.push(`- 플랍 카드 : ${flopCards}`);
+        lines.push(`- 플랍 액션 :`);
+        if (gameState.streetActions.FLOP.length > 0) {
+          gameState.streetActions.FLOP.forEach(a => lines.push(`  * ${a}`));
+        } else { lines.push(`  * (액션 없음)`); }
+      }
+
+      if (turnCard) {
+        lines.push(`- 턴 카드 : ${turnCard}`);
+        lines.push(`- 턴 액션 :`);
+        if (gameState.streetActions.TURN.length > 0) {
+          gameState.streetActions.TURN.forEach(a => lines.push(`  * ${a}`));
+        } else { lines.push(`  * (액션 없음)`); }
+      }
+
+      if (riverCard) {
+        lines.push(`- 리버 카드 : ${riverCard}`);
+        lines.push(`- 리버 액션 :`);
+        if (gameState.streetActions.RIVER.length > 0) {
+          gameState.streetActions.RIVER.forEach(a => lines.push(`  * ${a}`));
+        } else { lines.push(`  * (액션 없음)`); }
+      }
+
+      lines.push(`- 승자 : ${gameState.winner || 'N/A'}`);
+      lines.push(`- 총 팟 : ${formatBothLog(gameState.potBB)}`);
+      lines.push(`- 빌런 카드 : ${vCardsSummary.length > 0 ? vCardsSummary.join(', ') : '해당 없음'}`);
+
+      return lines.join('\n');
+    }
+
+    function copyActionLogToClipboard() {
+      const textToCopy = generateFormattedHandLog();
+
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        alert("요청하신 형식의 핸드 로그가 클립보드에 성공적으로 복사되었습니다!");
+      }).catch(err => {
+        alert("복사 실패: " + err);
+      });
+    }
+
+    function openLiveStackModal() {
+      const grid = document.getElementById('liveStackEditGrid');
+      grid.innerHTML = '';
+      
+      gameState.players.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'stack-input-item';
+        const displayVal = (configState.displayUnit === 'CHIP') ? Math.round(p.netDeltaBB * configState.bbChips) : formatBB(p.netDeltaBB);
+        item.innerHTML = `
+          <span>${p.pos} (${p.name})</span>
+          <div class="input-with-unit">
+            <input type="number" id="live-stack-input-${p.pos}" value="${displayVal}">
+            <span class="unit-badge label-unit">${configState.displayUnit === 'CHIP' ? '' : 'BB'}</span>
+          </div>
+        `;
+        grid.appendChild(item);
+      });
+
+      document.getElementById('liveStackModal').style.display = 'flex';
+    }
+
+    function saveLiveStacks() {
+      gameState.players.forEach(p => {
+        const inputEl = document.getElementById(`live-stack-input-${p.pos}`);
+        if(inputEl) {
+          const rawVal = parseFloat(inputEl.value);
+          if (!isNaN(rawVal)) {
+            p.netDeltaBB = (configState.displayUnit === 'CHIP') ? (rawVal / configState.bbChips) : rawVal;
+          }
+        }
+      });
+      renderTable();
+      closeLiveStackModal();
+    }
+
+    function closeLiveStackModal() {
+      document.getElementById('liveStackModal').style.display = 'none';
+    }
+
+    function openConfigModal() {
+      document.getElementById('modHeroName').value = configState.heroName;
+      document.getElementById('modSb').value = configState.sbChips;
+      document.getElementById('modBb').value = configState.bbChips;
+      document.getElementById('modAnte').value = configState.anteChips;
+      document.getElementById('modDuration').value = configState.duration;
+      document.getElementById('modRemaining').value = configState.remainingPlayers;
+      document.getElementById('modTotal').value = configState.totalEntries;
+      document.getElementById('configModal').style.display = 'flex';
+    }
+
+    function saveConfigModifications() {
+      const newName = document.getElementById('modHeroName').value.trim();
+      configState.heroName = newName !== '' ? newName : configState.heroName;
+      document.getElementById('heroHoleCardsTitle').innerText = configState.heroName;
+
+      gameState.players.forEach(p => {
+        if (p.isHero) p.name = configState.heroName;
+      });
+
+      configState.sbChips = parseFloat(document.getElementById('modSb').value) || configState.sbChips;
+      configState.bbChips = parseFloat(document.getElementById('modBb').value) || configState.bbChips;
+      configState.anteChips = parseFloat(document.getElementById('modAnte').value) || configState.anteChips;
+      configState.duration = parseInt(document.getElementById('modDuration').value) || configState.duration;
+      configState.remainingPlayers = parseInt(document.getElementById('modRemaining').value) || configState.remainingPlayers;
+      configState.totalEntries = parseInt(document.getElementById('modTotal').value) || configState.totalEntries;
+
+      updateLiveStatusHeader();
+      renderTable();
+      closeConfigModal();
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').style.display = 'none';
+    }
+
+    let cardTarget = { type: '', index: 0, villainPos: '' };
+    let tempRank = '';
+
+    function getUsedCards() {
+      let villainAll = [];
+      Object.values(gameState.showdownVillainsCards).forEach(arr => {
+        villainAll = villainAll.concat(arr);
+      });
+      return [...gameState.heroCards, ...gameState.boardCards, ...villainAll].filter(c => c !== '');
+    }
+
+    const ranks = ['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
+    
+    function openCardPicker(type, index, villainPos = '') {
+      cardTarget = { type, index, villainPos };
+      tempRank = '';
+      
+      let title = '';
+      if (type === 'hero') title = `${configState.heroName.toUpperCase()} CARD ${index + 1}`;
+      else if (type === 'villain_multi') title = `${villainPos} CARD ${index + 1}`;
+      else title = `COMMUNITY CARD ${index + 1}`;
+
+      document.getElementById('modalTitle').innerText = title;
+
+      const rankPad = document.getElementById('rankPad');
+      rankPad.innerHTML = '';
+      ranks.forEach(r => {
+        const btn = document.createElement('div');
+        btn.className = 'pad-btn';
+        btn.innerText = r;
+        btn.onclick = () => {
+          document.querySelectorAll('#rankPad .pad-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          tempRank = r;
+          updateSuitPadState();
+        };
+        rankPad.appendChild(btn);
+      });
+
+      document.getElementById('cardModal').style.display = 'flex';
+      updateSuitPadState();
+    }
+
+    function updateSuitPadState() {
+      const usedCards = getUsedCards();
+      const suits = ['♠', '♥', '♦', '♣'];
+      const suitBtns = document.querySelectorAll('#suitPad .pad-btn');
+
+      suits.forEach((s, idx) => {
+        const fullCardStr = tempRank + s;
+        if (usedCards.includes(fullCardStr)) {
+          suitBtns[idx].classList.add('disabled');
+        } else {
+          suitBtns[idx].classList.remove('disabled');
+        }
+      });
+    }
+
+    function selectSuit(suit) {
+      if (!tempRank) {
+        alert("숫자를 먼저 선택해 주세요.");
+        return;
+      }
+      const cardStr = tempRank + suit;
+      const suitClass = suit === '♠' ? 'c-s' : suit === '♥' ? 'c-h' : suit === '♦' ? 'c-d' : 'c-c';
+
+      if (cardTarget.type === 'hero') {
+        gameState.heroCards[cardTarget.index] = cardStr;
+        const el = document.getElementById(`hero-card-${cardTarget.index}`);
+        el.innerHTML = `<span class="${suitClass}">${cardStr}</span>`;
+        el.classList.remove('empty');
+        
+        closeModal();
+        if (cardTarget.index === 0) {
+          setTimeout(() => openCardPicker('hero', 1), 150);
+        }
+      } else if (cardTarget.type === 'villain_multi') {
+        const vPos = cardTarget.villainPos;
+        gameState.showdownVillainsCards[vPos][cardTarget.index] = cardStr;
+        
+        closeModal();
+        refreshShowdownVillainCards();
+
+        if (cardTarget.index === 0) {
+          setTimeout(() => openCardPicker('villain_multi', 1, vPos), 150);
+        }
+      } else if (cardTarget.type === 'board') {
+        gameState.boardCards[cardTarget.index] = cardStr;
+        const boardEls = document.querySelectorAll('.community-cards .card-slot');
+        if (boardEls[cardTarget.index]) {
+          boardEls[cardTarget.index].innerHTML = `<span class="${suitClass}">${cardStr}</span>`;
+          boardEls[cardTarget.index].classList.remove('empty');
+        }
+
+        closeModal();
+        if (cardTarget.index < 2) {
+          setTimeout(() => openCardPicker('board', cardTarget.index + 1), 150);
+        }
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('cardModal').style.display = 'none';
+    }
+
+    function sendToGoogleSheet(showAlert = true) {
+      const now = new Date();
+      const dateStr = now.getFullYear() + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+        String(now.getDate()).padStart(2, '0') + ' ' +
+        String(now.getHours()).padStart(2, '0') + ':' +
+        String(now.getMinutes()).padStart(2, '0') + ':' +
+        String(now.getSeconds()).padStart(2, '0');
+
+      const payload = {
+        date: dateStr,
+        heroName: configState.heroName,
+        actionSummary: generateFormattedHandLog()
+      };
+
+      fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      })
+      .then(() => {
+        if(showAlert) alert("구글 스프레드시트에 기록이 성공적으로 저장되었습니다!");
+      })
+      .catch(err => console.error("Sheet Sync Error:", err));
+    }
+  </script>
+</body>
+</html>
